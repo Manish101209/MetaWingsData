@@ -1,0 +1,1428 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>MetaWings Command Center v2.0</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+  <style>
+    body { background-color: #f1f5f9; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
+    .card { background: white; border-radius: 14px; box-shadow: 0 2px 10px rgba(15,23,42,0.04); border: 1px solid #e2e8f0; }
+    .btn-primary { background: #2563eb; color: white; font-weight: 600; border-radius: 10px; transition: 0.15s; }
+    .btn-primary:active { transform: scale(0.98); }
+    .hide-scroll::-webkit-scrollbar { display: none; }
+  </style>
+</head>
+<body class="pb-24">
+
+  <!-- LOADER -->
+  <div id="loader" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden flex items-center justify-center">
+    <div class="bg-white p-5 rounded-2xl shadow-xl flex flex-col items-center">
+      <div class="w-10 h-10 border-4 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
+      <p class="mt-3 text-sm font-semibold text-slate-700" id="loaderText">Syncing MetaWings...</p>
+    </div>
+  </div>
+
+  <!-- SCREEN 1: PIN LOGIN -->
+  <div id="loginScreen" class="min-h-screen flex flex-col justify-center items-center p-6 bg-slate-950 text-white">
+    <div class="w-full max-w-sm text-center">
+      <div class="w-16 h-16 bg-gradient-to-tr from-blue-600 to-indigo-500 rounded-2xl mx-auto flex items-center justify-center text-2xl font-extrabold shadow-lg mb-4">MW</div>
+      <h1 class="text-2xl font-bold tracking-tight">MetaWings CRM v2.0</h1>
+      <p class="text-slate-400 text-xs mt-1">Patna Agency Operations, Sales & Accounts</p>
+
+      <div class="mt-8 bg-slate-900 p-6 rounded-2xl border border-slate-800 shadow-2xl">
+        <label class="block text-xs uppercase tracking-wider text-slate-400 mb-3">Apna 4-Digit Role PIN Dalein</label>
+        <input type="password" id="pinInput" maxlength="4" inputmode="numeric" placeholder="••••"
+          onkeyup="if(this.value.length===4) handleLogin()"
+          class="w-full text-center text-3xl tracking-[1em] bg-slate-950 border border-slate-700 rounded-xl py-3.5 text-white focus:outline-none focus:border-blue-500">
+        <button onclick="handleLogin()" class="w-full mt-5 bg-blue-600 hover:bg-blue-500 py-3.5 rounded-xl font-semibold text-sm shadow-lg">
+          Unlock Workspace <i class="fa-solid fa-arrow-right ml-1"></i>
+        </button>
+        <p id="loginError" class="text-red-400 text-xs mt-3 hidden"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN APP CONTAINER -->
+  <div id="appContainer" class="hidden max-w-4xl mx-auto">
+    <header class="bg-slate-950 text-white px-4 py-3.5 sticky top-0 z-30 flex justify-between items-center shadow-md">
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="font-extrabold text-lg tracking-tight">MetaWings</span>
+          <span id="roleBadge" class="text-[10px] px-2 py-0.5 rounded-full bg-blue-600 font-bold uppercase tracking-wide">ROLE</span>
+        </div>
+        <p class="text-[11px] text-slate-400" id="headerSub">Live Sync Active</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <button onclick="refreshData()" class="px-3 py-2 bg-slate-800 rounded-lg text-xs text-slate-200 hover:text-white flex items-center gap-1">
+          <i class="fa-solid fa-rotate"></i> Sync
+        </button>
+        <button onclick="logout()" class="p-2 bg-slate-800 rounded-lg text-red-400 hover:text-red-300" title="Logout">
+          <i class="fa-solid fa-right-from-bracket"></i>
+        </button>
+      </div>
+    </header>
+
+    <!-- ========================================================== -->
+    <!-- VIEW 1: KESHAV (ZERO-LEAK CALLING QUEUE & LEAD ENTRY)      -->
+    <!-- ========================================================== -->
+    <div id="keshavView" class="hidden p-4 space-y-4">
+      <div class="bg-gradient-to-r from-slate-900 to-blue-950 text-white p-4 rounded-2xl shadow-md">
+        <div class="flex justify-between items-center">
+          <div>
+            <p class="text-[11px] uppercase tracking-wider text-blue-300 font-bold">Aaj Ka Calling Target</p>
+            <h2 class="text-xl font-bold mt-0.5"><span id="kQueueRemaining">0</span> Calls Pending</h2>
+          </div>
+          <div class="text-right text-xs space-y-0.5">
+            <p class="text-emerald-400 font-bold"><i class="fa-solid fa-check-circle"></i> <span id="kCallsDoneToday">0</span> Called Today</p>
+            <p class="text-amber-300 font-semibold"><i class="fa-solid fa-user-plus"></i> <span id="kLeadsAddedToday">0</span> Added Today</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2 bg-slate-200 p-1 rounded-xl">
+        <button onclick="switchKeshavTab('calls')" id="kTabCalls" class="py-2.5 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-xs">
+          <i class="fa-solid fa-phone-volume mr-1 text-blue-600"></i> Daily Call Queue
+        </button>
+        <button onclick="switchKeshavTab('addLead')" id="kTabAdd" class="py-2.5 rounded-lg text-xs font-bold text-slate-600">
+          <i class="fa-solid fa-plus mr-1 text-emerald-600"></i> Add New Lead
+        </button>
+      </div>
+
+      <!-- TAB A: SMART DAILY CALL QUEUE -->
+      <div id="keshavCallsSection" class="space-y-3">
+        <div class="card p-3 space-y-2">
+          <div class="flex gap-1.5 overflow-x-auto hide-scroll">
+            <button onclick="filterKeshavLeads('DAILY_QUEUE')" class="k-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-blue-600 text-white whitespace-nowrap" data-filter="DAILY_QUEUE">🔥 Daily Queue (Pending)</button>
+            <button onclick="filterKeshavLeads('ALL_ACTIVE')" class="k-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 whitespace-nowrap" data-filter="ALL_ACTIVE">All Active Leads</button>
+            <button onclick="filterKeshavLeads('DONE')" class="k-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 whitespace-nowrap" data-filter="DONE">Deal Done 🎉</button>
+            <button onclick="filterKeshavLeads('NOT_INT')" class="k-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 whitespace-nowrap" data-filter="NOT_INT">Not Interested</button>
+          </div>
+          <div class="flex gap-2">
+            <input type="date" id="kDateFilter" onchange="filterKeshavLeads('DATE')" class="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 w-1/2">
+            <input type="text" id="kSearchInput" onkeyup="renderKeshavLeads()" placeholder="Search shop/number/area..." class="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 w-1/2">
+          </div>
+        </div>
+
+        <div id="keshavLeadsList" class="space-y-3"></div>
+      </div>
+
+      <!-- TAB B: ADD NEW LEAD WITH BUDGET -->
+      <div id="keshavAddSection" class="hidden card p-4 space-y-3">
+        <h2 class="font-bold text-slate-800 text-base border-b pb-2">Naya Client Lead Add Karein</h2>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="text-xs font-semibold text-slate-600">Lead Date</label>
+            <input type="date" id="leadDate" class="w-full mt-1 border border-slate-300 rounded-lg p-2.5 text-xs">
+          </div>
+          <div>
+            <label class="text-xs font-semibold text-slate-600">Area / Locality</label>
+            <input type="text" id="leadArea" placeholder="e.g. Kankarbagh, Boring Rd" class="w-full mt-1 border border-slate-300 rounded-lg p-2.5 text-xs">
+          </div>
+        </div>
+        <div>
+          <label class="text-xs font-semibold text-slate-600">Business / Shop Name *</label>
+          <input type="text" id="leadBiz" placeholder="e.g. Patna Dental & Skin Clinic" class="w-full mt-1 border border-slate-300 rounded-lg p-2.5 text-sm">
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="text-xs font-semibold text-slate-600">Client / Owner Name</label>
+            <input type="text" id="leadName" placeholder="Owner Name" class="w-full mt-1 border border-slate-300 rounded-lg p-2.5 text-sm">
+          </div>
+          <div>
+            <label class="text-xs font-semibold text-slate-600">Mobile Number *</label>
+            <input type="tel" id="leadPhone" maxlength="10" placeholder="10-digit number" class="w-full mt-1 border border-slate-300 rounded-lg p-2.5 text-sm">
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="text-xs font-semibold text-slate-600">Service Category *</label>
+            <select id="leadService" class="w-full mt-1 border border-slate-300 rounded-lg p-2.5 text-xs font-semibold bg-white">
+              <option value="Meta Ads">Meta Ads</option>
+              <option value="Reel Shoot + Edit">Reel Shoot + Edit</option>
+              <option value="Website Development">Website Development</option>
+              <option value="GMB / Local SEO">GMB / Local SEO</option>
+              <option value="Full Digital Package">Full Digital Package</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-xs font-semibold text-slate-600">Client Budget Range *</label>
+            <select id="leadBudget" class="w-full mt-1 border border-slate-300 rounded-lg p-2.5 text-xs font-semibold bg-white">
+              <option value="Under ₹5,000">Under ₹5,000</option>
+              <option value="₹5,000 - ₹10,000">₹5,000 - ₹10,000</option>
+              <option value="₹10,000 - ₹25,000">₹10,000 - ₹25,000</option>
+              <option value="₹25,000+">₹25,000+</option>
+              <option value="Not Disclosed">Not Disclosed Yet</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="text-xs font-semibold text-slate-600">Lead Source</label>
+          <select id="leadSource" class="w-full mt-1 border border-slate-300 rounded-lg p-2.5 text-xs bg-white">
+            <option value="Meta Ad">Meta Ad</option>
+            <option value="Cold Call / Field Visit">Cold Call / Field Visit</option>
+            <option value="Instagram DM">Instagram DM</option>
+            <option value="Google / GMB">Google / GMB</option>
+            <option value="Referral">Referral</option>
+          </select>
+        </div>
+        <div>
+          <label class="text-xs font-semibold text-slate-600">Initial Note (Optional)</label>
+          <input type="text" id="leadRemarks" placeholder="Client requirement ya baat..." class="w-full mt-1 border border-slate-300 rounded-lg p-2.5 text-sm">
+        </div>
+        <button onclick="submitNewLead(false)" class="w-full btn-primary py-3.5 text-sm mt-2">
+          Save Lead to Daily Call Queue
+        </button>
+      </div>
+    </div>
+
+    <!-- ========================================================== -->
+    <!-- VIEW 2: ARJUN (CLIENTS, INSTALLMENTS, WORK & OFFICE EXPENSE)-->
+    <!-- ========================================================== -->
+    <div id="arjunView" class="hidden p-4 space-y-4">
+      <div class="grid grid-cols-2 gap-2 bg-slate-200 p-1 rounded-xl">
+        <button onclick="switchArjunTab('clients')" id="arTabClients" class="py-2.5 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-xs">
+          <i class="fa-solid fa-briefcase mr-1 text-blue-600"></i> Active Clients (<span id="arClientCount">0</span>)
+        </button>
+        <button onclick="switchArjunTab('expenses')" id="arTabExpenses" class="py-2.5 rounded-lg text-xs font-bold text-slate-600">
+          <i class="fa-solid fa-receipt mr-1 text-rose-600"></i> Office Expenses
+        </button>
+      </div>
+
+      <!-- ARJUN SUB-VIEW A: WORKING CLIENTS -->
+      <div id="arjunClientsSection" class="space-y-3">
+        <div class="flex justify-between items-center">
+          <p class="text-xs text-slate-500 font-medium">Keshav ke closed deals yahan auto-forward hote hain</p>
+          <select id="arjunFilterStatus" onchange="renderArjunClients()" class="text-xs border border-slate-300 rounded-lg p-2 bg-white font-semibold">
+            <option value="ALL">All Clients</option>
+            <option value="New Handover">🆕 New Handover</option>
+            <option value="On-Site Visit">📍 On-Site Visits</option>
+            <option value="PENDING_PAY">💰 Payment Pending</option>
+          </select>
+        </div>
+        <div id="arjunClientsList" class="space-y-3"></div>
+      </div>
+
+      <!-- ARJUN SUB-VIEW B: OFFICE EXPENSES -->
+      <div id="arjunExpensesSection" class="hidden space-y-4">
+        <div class="card p-4 space-y-3 border-t-4 border-t-rose-600">
+          <div class="flex justify-between items-center">
+            <h3 class="font-bold text-slate-800 text-base">Office Kharcha Add Karein</h3>
+            <span class="text-xs font-bold text-rose-600 bg-rose-50 px-2.5 py-1 rounded-lg">This Month: ₹<span id="arMonthExpTotal">0</span></span>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="text-xs font-semibold text-slate-600">Date</label>
+              <input type="date" id="expDate" class="w-full mt-1 border border-slate-300 rounded-lg p-2.5 text-xs">
+            </div>
+            <div>
+              <label class="text-xs font-semibold text-slate-600">Kharcha Amount (₹) *</label>
+              <input type="number" id="expAmount" placeholder="e.g. 500" class="w-full mt-1 border border-slate-300 rounded-lg p-2.5 text-sm font-bold">
+            </div>
+          </div>
+          <div>
+            <label class="text-xs font-semibold text-slate-600">Category *</label>
+            <select id="expCategory" class="w-full mt-1 border border-slate-300 rounded-lg p-2.5 text-xs font-semibold bg-white">
+              <option value="WiFi / Internet">🌐 WiFi / Internet</option>
+              <option value="Office Rent / Electricity">🏢 Office Rent / Electricity</option>
+              <option value="Food / Tea / Snacks">☕ Food / Tea / Snacks</option>
+              <option value="Travel / Petrol / Shoot">⛽ Travel / Petrol / Shoot</option>
+              <option value="Software / Tools">💻 Software / Tools</option>
+              <option value="Other / Misc">📦 Other / Misc</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-xs font-semibold text-slate-600">Kis Liye Kharcha Hua (Details) *</label>
+            <input type="text" id="expDesc" placeholder="e.g. JioFiber monthly recharge, Client visit petrol, Chai nashta..." class="w-full mt-1 border border-slate-300 rounded-lg p-2.5 text-sm">
+          </div>
+          <button onclick="submitOfficeExpense()" class="w-full bg-rose-600 hover:bg-rose-700 text-white font-bold py-3 rounded-xl text-sm shadow-sm">
+            + Save Office Expense
+          </button>
+        </div>
+
+        <div class="space-y-2">
+          <h4 class="text-xs font-bold uppercase text-slate-500 px-1">Recent Office Expenses</h4>
+          <div id="arjunExpensesList" class="space-y-2"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========================================================== -->
+    <!-- VIEW 3: MANISH (MASTER 360° ADMIN COMMAND CENTER)          -->
+    <!-- ========================================================== -->
+    <div id="adminView" class="hidden p-4 space-y-4">
+      <div class="card p-3 space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold uppercase text-slate-500">Agency Time Filter</span>
+          <span id="adminRangeLabel" class="text-xs font-bold text-blue-600">This Month</span>
+        </div>
+        <div class="grid grid-cols-5 gap-1">
+          <button onclick="setAdminPeriod('TODAY')" class="adm-period-btn py-1.5 rounded-lg text-[11px] font-semibold bg-slate-100 text-slate-700" data-p="TODAY">Today</button>
+          <button onclick="setAdminPeriod('WEEK')" class="adm-period-btn py-1.5 rounded-lg text-[11px] font-semibold bg-slate-100 text-slate-700" data-p="WEEK">Weekly</button>
+          <button onclick="setAdminPeriod('MONTH')" class="adm-period-btn py-1.5 rounded-lg text-[11px] font-semibold bg-blue-600 text-white" data-p="MONTH">Monthly</button>
+          <button onclick="setAdminPeriod('ALL')" class="adm-period-btn py-1.5 rounded-lg text-[11px] font-semibold bg-slate-100 text-slate-700" data-p="ALL">All Time</button>
+          <button onclick="setAdminPeriod('CUSTOM')" class="adm-period-btn py-1.5 rounded-lg text-[11px] font-semibold bg-slate-100 text-slate-700" data-p="CUSTOM">Custom</button>
+        </div>
+        <div id="admCustomDates" class="hidden grid grid-cols-2 gap-2 pt-1">
+          <input type="date" id="admStartDate" onchange="renderAdminDashboard()" class="text-xs border border-slate-300 rounded-lg px-2 py-1.5">
+          <input type="date" id="admEndDate" onchange="renderAdminDashboard()" class="text-xs border border-slate-300 rounded-lg px-2 py-1.5">
+        </div>
+      </div>
+
+      <!-- KESHAV LEAD & CALLING FUNNEL SCORECARD -->
+      <div class="card p-3.5 space-y-3">
+        <div class="flex justify-between items-center">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">📞 Keshav Sales & Lead Funnel</h3>
+          <span class="text-xs font-bold text-blue-600">Conv. Rate: <span id="kpiConv">0%</span></span>
+        </div>
+        <div class="grid grid-cols-3 gap-2 text-center">
+          <div class="bg-blue-50 p-2.5 rounded-xl border border-blue-100">
+            <p class="text-[10px] font-semibold text-blue-700">New Leads Added</p>
+            <p class="text-xl font-extrabold text-blue-900 mt-0.5" id="kpiNewLeads">0</p>
+          </div>
+          <div class="bg-slate-900 text-white p-2.5 rounded-xl">
+            <p class="text-[10px] font-semibold text-slate-300">Total Calls Made</p>
+            <p class="text-xl font-extrabold mt-0.5" id="kpiCalls">0</p>
+          </div>
+          <div class="bg-amber-50 p-2.5 rounded-xl border border-amber-200">
+            <p class="text-[10px] font-semibold text-amber-800">Queue Pending</p>
+            <p class="text-xl font-extrabold text-amber-900 mt-0.5" id="kpiQueuePending">0</p>
+          </div>
+        </div>
+        <div class="grid grid-cols-4 gap-1.5 text-center text-[11px]">
+          <div class="bg-emerald-50 text-emerald-800 p-2 rounded-lg border border-emerald-200">
+            <span class="block font-extrabold text-sm" id="kpiDeals">0</span>
+            <span>Deal Done</span>
+          </div>
+          <div class="bg-yellow-50 text-yellow-800 p-2 rounded-lg border border-yellow-200">
+            <span class="block font-extrabold text-sm" id="kpiInterested">0</span>
+            <span>Follow-up</span>
+          </div>
+          <div class="bg-slate-100 text-slate-700 p-2 rounded-lg border border-slate-200">
+            <span class="block font-extrabold text-sm" id="kpiNotPicked">0</span>
+            <span>Not Picked</span>
+          </div>
+          <div class="bg-rose-50 text-rose-800 p-2 rounded-lg border border-rose-200">
+            <span class="block font-extrabold text-sm" id="kpiNotInt">0</span>
+            <span>Not Int.</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- FINANCIAL, RECOVERY, ADS & OFFICE EXPENSE KPIs -->
+      <div class="grid grid-cols-2 gap-2.5">
+        <div class="card p-3 border-l-4 border-l-emerald-600">
+          <p class="text-[11px] text-slate-500 font-semibold">Deal Value Booked</p>
+          <p class="text-xl font-extrabold text-slate-900 mt-0.5" id="kpiBooked">₹0</p>
+          <p class="text-[11px] text-emerald-700 font-semibold mt-0.5">Collected: <span id="kpiCollected">₹0</span></p>
+        </div>
+
+        <div class="card p-3 border-l-4 border-l-amber-500">
+          <p class="text-[11px] text-slate-500 font-semibold">Market Pending Dues</p>
+          <p class="text-xl font-extrabold text-red-600 mt-0.5" id="kpiPending">₹0</p>
+          <p class="text-[11px] text-slate-500 mt-0.5">Active Clients: <strong id="kpiActiveClients">0</strong></p>
+        </div>
+
+        <div class="card p-3 border-l-4 border-l-purple-600">
+          <p class="text-[11px] text-slate-500 font-semibold">Meta Ads Net Margin</p>
+          <p class="text-xl font-extrabold text-purple-700 mt-0.5" id="kpiAdsProfit">₹0</p>
+          <p class="text-[10px] text-slate-500 mt-0.5">Client Ad Funds - Spend</p>
+        </div>
+
+        <div class="card p-3 border-l-4 border-l-rose-600">
+          <p class="text-[11px] text-slate-500 font-semibold">Office Expenses</p>
+          <p class="text-xl font-extrabold text-rose-700 mt-0.5" id="kpiOfficeExp">₹0</p>
+          <p class="text-[10px] text-slate-600 font-semibold mt-0.5">Net Cash: <span id="kpiNetCash">₹0</span></p>
+        </div>
+      </div>
+
+      <!-- DAILY CALLS & REVENUE VISUAL CHART (LAST 7 DAYS) -->
+      <div class="card p-4 space-y-3">
+        <div class="flex justify-between items-center">
+          <div>
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-700">📊 Daily Calls & Revenue Trend</h3>
+            <p class="text-[10px] text-slate-400">Last 7 Days Performance (Calls vs Payment Collected)</p>
+          </div>
+          <div class="flex items-center gap-3 text-[10px] font-bold">
+            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-blue-600 inline-block"></span> Calls</span>
+            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-emerald-500 inline-block"></span> Revenue</span>
+          </div>
+        </div>
+        <div id="dailyTrendChart" class="grid grid-cols-7 gap-1.5 items-end h-36 pt-5 border-b border-slate-200 px-1"></div>
+      </div>
+
+      <!-- ADMIN 4 DEEP-DIVE TABS -->
+      <div class="grid grid-cols-4 gap-1 bg-slate-200 p-1 rounded-xl">
+        <button onclick="switchAdminSubTab('clients')" id="aTabClients" class="py-2 rounded-lg text-[11px] font-bold bg-white text-slate-900 shadow-xs">Clients</button>
+        <button onclick="switchAdminSubTab('arjunWork')" id="aTabArjunWork" class="py-2 rounded-lg text-[11px] font-bold text-slate-600">Arjun Work</button>
+        <button onclick="switchAdminSubTab('keshavAudit')" id="aTabKeshav" class="py-2 rounded-lg text-[11px] font-bold text-slate-600">Calls/Leads</button>
+        <button onclick="switchAdminSubTab('expenses')" id="aTabExpenses" class="py-2 rounded-lg text-[11px] font-bold text-slate-600">Expenses</button>
+      </div>
+
+      <div id="adminClientsSection" class="space-y-2.5"></div>
+      <div id="adminArjunWorkSection" class="hidden space-y-2"></div>
+      <div id="adminKeshavSection" class="hidden space-y-2"></div>
+      <div id="adminExpensesSection" class="hidden space-y-2"></div>
+    </div>
+  </div>
+
+  <!-- MODAL 1: KESHAV LOG CALL MODAL -->
+  <div id="callModal" class="fixed inset-0 bg-slate-900/60 z-40 hidden flex items-end sm:items-center justify-center p-3">
+    <div class="bg-white w-full max-w-md rounded-2xl p-5 space-y-3 shadow-2xl">
+      <div class="flex justify-between items-center border-b pb-2">
+        <div>
+          <h3 class="font-bold text-slate-800" id="cmBizName">Business Name</h3>
+          <p class="text-xs text-slate-500" id="cmPhone">9876543210</p>
+        </div>
+        <button onclick="closeModal('callModal')" class="text-slate-400 hover:text-slate-700 text-lg"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+
+      <div>
+        <label class="text-xs font-semibold text-slate-600">Call Outcome *</label>
+        <select id="cmOutcome" onchange="toggleFollowupDate()" class="w-full mt-1 border border-slate-300 rounded-lg p-2.5 text-sm font-semibold bg-white">
+          <option value="Interested / Follow-up">🟡 Interested / Call Back (Daily Reminder)</option>
+          <option value="Not Picked / Busy">⚪ Not Picked / Busy (Retry Tomorrow)</option>
+          <option value="Not Interested">🔴 Not Interested (Remove from Queue)</option>
+          <option value="Deal Done">🟢 Deal Done (Forward to Arjun)</option>
+        </select>
+      </div>
+
+      <div id="cmFollowupDiv">
+        <label class="text-xs font-semibold text-slate-600">Next Call Reminder Date</label>
+        <input type="date" id="cmNextDate" class="w-full mt-1 border border-slate-300 rounded-lg p-2.5 text-sm">
+      </div>
+
+      <div>
+        <label class="text-xs font-semibold text-slate-600">Call Discussion Notes *</label>
+        <textarea id="cmNotes" rows="2" placeholder="Client ne kya bola, kab call karna hai..." class="w-full mt-1 border border-slate-300 rounded-lg p-2.5 text-sm"></textarea>
+      </div>
+
+      <button onclick="submitCallLog()" class="w-full btn-primary py-3 text-sm">Save Call Report</button>
+    </div>
+  </div>
+
+  <!-- MODAL 2: ARJUN CLIENT SETUP & VISIT MODAL -->
+  <div id="arjunSetupModal" class="fixed inset-0 bg-slate-900/60 z-40 hidden flex items-end sm:items-center justify-center p-3 overflow-y-auto">
+    <div class="bg-white w-full max-w-md rounded-2xl p-5 space-y-3 shadow-2xl my-auto">
+      <div class="flex justify-between items-center border-b pb-2">
+        <div>
+          <h3 class="font-bold text-slate-800" id="amBizName">Client Setup</h3>
+          <p class="text-xs text-slate-500" id="amService">Service</p>
+        </div>
+        <button onclick="closeModal('arjunSetupModal')" class="text-slate-400 hover:text-slate-700 text-lg"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="text-xs font-semibold text-slate-600">Work Mode</label>
+          <select id="amWorkMode" onchange="toggleVisitFields()" class="w-full mt-1 border border-slate-300 rounded-lg p-2 text-xs font-semibold bg-white">
+            <option value="Online Work">💻 Online Work</option>
+            <option value="On-Site Visit">📍 On-Site Visit</option>
+          </select>
+        </div>
+        <div>
+          <label class="text-xs font-semibold text-slate-600">Work Stage</label>
+          <select id="amWorkStatus" class="w-full mt-1 border border-slate-300 rounded-lg p-2 text-xs font-semibold bg-white">
+            <option value="New Handover">🆕 New Handover</option>
+            <option value="Visit Scheduled">📅 Visit Scheduled</option>
+            <option value="Shoot / Design">🎥 Shoot / Design</option>
+            <option value="Editing">🎬 Editing</option>
+            <option value="Ads / Work Live">🚀 Ads / Work Live</option>
+            <option value="Completed">✅ Completed</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="amVisitSection" class="hidden bg-blue-50 p-3 rounded-xl space-y-2 border border-blue-100">
+        <p class="text-[11px] font-bold text-blue-800 uppercase">📍 Site Visit Details</p>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="text-[11px] font-semibold text-slate-600">Visit Date</label>
+            <input type="date" id="amVisitDate" class="w-full mt-0.5 border border-slate-300 rounded-lg p-2 text-xs bg-white">
+          </div>
+          <div>
+            <label class="text-[11px] font-semibold text-slate-600">Location Name</label>
+            <input type="text" id="amLocName" placeholder="e.g. Boring Road" class="w-full mt-0.5 border border-slate-300 rounded-lg p-2 text-xs bg-white">
+          </div>
+        </div>
+        <div>
+          <label class="text-[11px] font-semibold text-slate-600">Google Maps URL</label>
+          <input type="url" id="amMapsUrl" placeholder="https://maps.google.com/..." class="w-full mt-0.5 border border-slate-300 rounded-lg p-2 text-xs bg-white">
+        </div>
+      </div>
+
+      <div class="bg-slate-50 p-3 rounded-xl space-y-2 border border-slate-200">
+        <p class="text-[11px] font-bold text-slate-700 uppercase">💰 Final Deal Value (₹)</p>
+        <div>
+          <label class="text-[11px] font-semibold text-slate-600">Total Decided Deal Amount (₹)</label>
+          <input type="number" id="amDealAmt" placeholder="0" class="w-full mt-0.5 border border-slate-300 rounded-lg p-2 text-sm bg-white font-bold">
+          <p class="text-[10px] text-slate-400 mt-1">*Payments add karne ke liye "+ Pay" button use karein.</p>
+        </div>
+      </div>
+
+      <div class="bg-purple-50 p-3 rounded-xl space-y-2 border border-purple-100">
+        <p class="text-[11px] font-bold text-purple-800 uppercase">📢 Meta Ads Wallet (If Applicable)</p>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="text-[11px] font-semibold text-slate-600">Client Gave for Ads (₹)</label>
+            <input type="number" id="amAdsBudget" placeholder="0" class="w-full mt-0.5 border border-slate-300 rounded-lg p-2 text-xs bg-white">
+          </div>
+          <div>
+            <label class="text-[11px] font-semibold text-slate-600">Actual Meta Spend (₹)</label>
+            <input type="number" id="amAdsSpend" placeholder="0" class="w-full mt-0.5 border border-slate-300 rounded-lg p-2 text-xs bg-white">
+          </div>
+        </div>
+      </div>
+
+      <button onclick="submitArjunSetup()" class="w-full btn-primary py-3 text-sm">Save Client Setup</button>
+    </div>
+  </div>
+
+  <!-- MODAL 3: ARJUN ADD PAYMENT INSTALLMENT MODAL -->
+  <div id="paymentModal" class="fixed inset-0 bg-slate-900/60 z-40 hidden flex items-end sm:items-center justify-center p-3">
+    <div class="bg-white w-full max-w-md rounded-2xl p-5 space-y-3 shadow-2xl">
+      <div class="flex justify-between items-center border-b pb-2">
+        <div>
+          <h3 class="font-bold text-slate-800">+ Add Client Payment</h3>
+          <p class="text-xs text-slate-500" id="pmBizName">Business Name</p>
+        </div>
+        <button onclick="closeModal('paymentModal')" class="text-slate-400 hover:text-slate-700 text-lg"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="text-xs font-semibold text-slate-600">Payment Date *</label>
+          <input type="date" id="pmDate" class="w-full mt-1 border border-slate-300 rounded-lg p-2.5 text-xs">
+        </div>
+        <div>
+          <label class="text-xs font-semibold text-slate-600">Amount Received (₹) *</label>
+          <input type="number" id="pmAmount" placeholder="e.g. 5000" class="w-full mt-1 border border-slate-300 rounded-lg p-2.5 text-sm font-bold text-emerald-700">
+        </div>
+      </div>
+      <div>
+        <label class="text-xs font-semibold text-slate-600">Payment Mode</label>
+        <select id="pmMode" class="w-full mt-1 border border-slate-300 rounded-lg p-2.5 text-xs font-semibold bg-white">
+          <option value="UPI / PhonePe / GPay">📱 UPI / PhonePe / GPay</option>
+          <option value="Cash">💵 Cash</option>
+          <option value="Bank Transfer / NEFT">🏦 Bank Transfer / NEFT</option>
+        </select>
+      </div>
+      <div>
+        <label class="text-xs font-semibold text-slate-600">Payment Note</label>
+        <input type="text" id="pmNote" placeholder="e.g. 50% Advance, Final Settlement..." class="w-full mt-1 border border-slate-300 rounded-lg p-2.5 text-sm">
+      </div>
+      <button onclick="submitClientPayment()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 rounded-xl text-sm">
+        Save Payment Entry
+      </button>
+    </div>
+  </div>
+
+  <!-- MODAL 4: ARJUN LOG DAILY CLIENT WORK MODAL -->
+  <div id="workLogModal" class="fixed inset-0 bg-slate-900/60 z-40 hidden flex items-end sm:items-center justify-center p-3">
+    <div class="bg-white w-full max-w-md rounded-2xl p-5 space-y-3 shadow-2xl">
+      <div class="flex justify-between items-center border-b pb-2">
+        <div>
+          <h3 class="font-bold text-slate-800">+ Log Today's Work</h3>
+          <p class="text-xs text-slate-500" id="wmBizName">Business Name</p>
+        </div>
+        <button onclick="closeModal('workLogModal')" class="text-slate-400 hover:text-slate-700 text-lg"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="text-xs font-semibold text-slate-600">Work Date</label>
+          <input type="date" id="wmDate" class="w-full mt-1 border border-slate-300 rounded-lg p-2.5 text-xs">
+        </div>
+        <div>
+          <label class="text-xs font-semibold text-slate-600">Update Stage</label>
+          <select id="wmStatus" class="w-full mt-1 border border-slate-300 rounded-lg p-2.5 text-xs font-semibold bg-white">
+            <option value="Visit Scheduled">📅 Visit Scheduled</option>
+            <option value="Shoot / Design">🎥 Shoot / Design</option>
+            <option value="Editing">🎬 Editing</option>
+            <option value="Ads / Work Live">🚀 Ads / Work Live</option>
+            <option value="Completed">✅ Completed</option>
+          </select>
+        </div>
+      </div>
+      <div>
+        <label class="text-xs font-semibold text-slate-600">Aaj Kya Kaam Hua? *</label>
+        <textarea id="wmText" rows="2" placeholder="e.g. Shop par 4 reels shoot hui, kal editing start hogi..." class="w-full mt-1 border border-slate-300 rounded-lg p-2.5 text-sm"></textarea>
+      </div>
+      <button onclick="submitClientWorkLog()" class="w-full btn-primary py-3 text-sm">Save Work Update</button>
+    </div>
+  </div>
+
+  <!-- MODAL 5: FULL CLIENT DOSSIER (PAYMENT & WORK HISTORY) -->
+  <div id="historyModal" class="fixed inset-0 bg-slate-900/70 z-50 hidden flex items-end sm:items-center justify-center p-3 overflow-y-auto">
+    <div class="bg-white w-full max-w-lg rounded-2xl p-5 space-y-4 shadow-2xl my-auto max-h-[85vh] overflow-y-auto">
+      <div class="flex justify-between items-center border-b pb-2 sticky top-0 bg-white">
+        <div>
+          <h3 class="font-bold text-slate-900 text-base" id="hmBizName">Client Dossier</h3>
+          <p class="text-xs text-slate-500" id="hmSummary">Deal Summary</p>
+        </div>
+        <button onclick="closeModal('historyModal')" class="text-slate-400 hover:text-slate-700 text-xl"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+
+      <div>
+        <h4 class="text-xs font-bold uppercase text-emerald-700 mb-2">💰 Payment Installment History</h4>
+        <div id="hmPaymentsList" class="space-y-2"></div>
+      </div>
+
+      <div class="border-t pt-3">
+        <h4 class="text-xs font-bold uppercase text-blue-700 mb-2">🛠️ Arjun's Daily Work Timeline</h4>
+        <div id="hmWorkList" class="space-y-2"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ==========================================================
+    // GOOGLE APPS SCRIPT REST API URL
+    // ==========================================================
+    const API_URL = "https://script.google.com/macros/s/AKfycbxntO-fv-ulwe8JkWWBpVhgyzUt8LKG3xovPUPIyIwNAVGnNv5Nn4U3_0ZnQvR_SaFF/exec";
+
+    let CURRENT_ROLE = null;
+    let CURRENT_PIN = null;
+    let APP_DATA = { leads: [], calls: [], clients: [], payments: [], workLogs: [], expenses: [], today: "" };
+    let KESHAV_FILTER = "DAILY_QUEUE";
+    let ADMIN_PERIOD = "MONTH";
+    let ACTIVE_LEAD = null;
+    let ACTIVE_CLIENT = null;
+
+    function showLoader(msg = "Syncing...") {
+      document.getElementById("loaderText").innerText = msg;
+      document.getElementById("loader").classList.remove("hidden");
+    }
+    function hideLoader() {
+      document.getElementById("loader").classList.add("hidden");
+    }
+
+    // Universal API Bridge for Netlify -> Google Apps Script
+    async function callApi(action, payload) {
+      const response = await fetch(API_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({ action: action, payload: payload })
+      });
+      if (!response.ok) {
+        throw new Error("Server Error: " + response.status);
+      }
+      return await response.json();
+    }
+
+    // AUTH & INIT
+    async function handleLogin() {
+      const pin = document.getElementById("pinInput").value.trim();
+      if (pin.length !== 4) return;
+      showLoader("Unlocking MetaWings...");
+      try {
+        const res = await callApi("loginAndFetchData", { pin: pin });
+        hideLoader();
+        if (!res.success) {
+          const err = document.getElementById("loginError");
+          err.innerText = res.message;
+          err.classList.remove("hidden");
+          return;
+        }
+        CURRENT_ROLE = res.role;
+        CURRENT_PIN = pin;
+        APP_DATA = res.data;
+        initWorkspace();
+      } catch (err) {
+        hideLoader();
+        const errEl = document.getElementById("loginError");
+        errEl.innerText = "Connection failed! Internet ya Deployment URL check karein.";
+        errEl.classList.remove("hidden");
+      }
+    }
+
+    async function refreshData() {
+      if (!CURRENT_PIN) return;
+      showLoader("Refreshing Live Data...");
+      try {
+        const res = await callApi("loginAndFetchData", { pin: CURRENT_PIN });
+        hideLoader();
+        if (res.success) {
+          APP_DATA = res.data;
+          initWorkspace();
+        }
+      } catch (err) {
+        hideLoader();
+        alert("Sync error: " + err.message);
+      }
+    }
+
+    function logout() {
+      CURRENT_ROLE = null;
+      CURRENT_PIN = null;
+      document.getElementById("pinInput").value = "";
+      document.getElementById("loginError").classList.add("hidden");
+      document.getElementById("appContainer").classList.add("hidden");
+      document.getElementById("loginScreen").classList.remove("hidden");
+    }
+
+    function initWorkspace() {
+      document.getElementById("loginScreen").classList.add("hidden");
+      document.getElementById("appContainer").classList.remove("hidden");
+      document.getElementById("roleBadge").innerText = CURRENT_ROLE;
+      document.getElementById("leadDate").value = APP_DATA.today;
+      document.getElementById("expDate").value = APP_DATA.today;
+
+      document.getElementById("keshavView").classList.add("hidden");
+      document.getElementById("arjunView").classList.add("hidden");
+      document.getElementById("adminView").classList.add("hidden");
+
+      if (CURRENT_ROLE === "KESHAV") {
+        document.getElementById("headerSub").innerText = "Sales & Zero-Leak Calling Desk";
+        document.getElementById("keshavView").classList.remove("hidden");
+        renderKeshavLeads();
+      } else if (CURRENT_ROLE === "ARJUN") {
+        document.getElementById("headerSub").innerText = "Client Execution, Accounts & Expenses";
+        document.getElementById("arjunView").classList.remove("hidden");
+        renderArjunClients();
+        renderArjunExpenses();
+      } else if (CURRENT_ROLE === "ADMIN") {
+        document.getElementById("headerSub").innerText = "Manish Master 360° Command Center";
+        document.getElementById("adminView").classList.remove("hidden");
+        renderAdminDashboard();
+      }
+    }
+
+    // ==========================================================
+    // KESHAV FUNCTIONS
+    // ==========================================================
+    function switchKeshavTab(tab) {
+      document.getElementById("keshavCallsSection").classList.toggle("hidden", tab !== "calls");
+      document.getElementById("keshavAddSection").classList.toggle("hidden", tab !== "addLead");
+      document.getElementById("kTabCalls").className = tab === "calls" ? "py-2.5 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-xs" : "py-2.5 rounded-lg text-xs font-bold text-slate-600";
+      document.getElementById("kTabAdd").className = tab === "addLead" ? "py-2.5 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-xs" : "py-2.5 rounded-lg text-xs font-bold text-slate-600";
+    }
+
+    function filterKeshavLeads(type) {
+      KESHAV_FILTER = type;
+      document.querySelectorAll(".k-filter-btn").forEach(btn => {
+        btn.className = btn.dataset.filter === type
+          ? "k-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-blue-600 text-white whitespace-nowrap"
+          : "k-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 whitespace-nowrap";
+      });
+      renderKeshavLeads();
+    }
+
+    function renderKeshavLeads() {
+      const container = document.getElementById("keshavLeadsList");
+      const query = document.getElementById("kSearchInput").value.toLowerCase();
+      const selectedDate = document.getElementById("kDateFilter").value;
+      const today = APP_DATA.today;
+
+      const dailyQueue = APP_DATA.leads.filter(l => l.Status !== "Deal Done" && l.Status !== "Not Interested" && l.Next_Followup <= today);
+      const callsDoneToday = APP_DATA.calls.filter(c => c.Call_Date === today).length;
+      const leadsAddedToday = APP_DATA.leads.filter(l => l.Date === today).length;
+
+      document.getElementById("kQueueRemaining").innerText = dailyQueue.length;
+      document.getElementById("kCallsDoneToday").innerText = callsDoneToday;
+      document.getElementById("kLeadsAddedToday").innerText = leadsAddedToday;
+
+      let filtered = APP_DATA.leads.filter(l => {
+        const matchesSearch = (l.Business_Name + " " + l.Client_Name + " " + l.Phone + " " + (l.Area || "")).toLowerCase().includes(query);
+        if (!matchesSearch) return false;
+
+        if (KESHAV_FILTER === "DAILY_QUEUE") {
+          return l.Status !== "Deal Done" && l.Status !== "Not Interested" && l.Next_Followup <= today;
+        } else if (KESHAV_FILTER === "ALL_ACTIVE") {
+          return l.Status !== "Deal Done" && l.Status !== "Not Interested";
+        } else if (KESHAV_FILTER === "DONE") {
+          return l.Status === "Deal Done";
+        } else if (KESHAV_FILTER === "NOT_INT") {
+          return l.Status === "Not Interested";
+        } else if (KESHAV_FILTER === "DATE" && selectedDate) {
+          return l.Date === selectedDate || l.Next_Followup === selectedDate || l.Last_Call_Date === selectedDate;
+        }
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        container.innerHTML = `<div class="card p-8 text-center text-slate-400 text-sm">Is filter mein koi lead pending nahi hai.</div>`;
+        return;
+      }
+
+      container.innerHTML = filtered.map(l => {
+        let reminderTag = "";
+        if (l.Status === "New Lead") {
+          reminderTag = `<span class="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-100 text-blue-800">🔵 Fresh Lead (Call Now)</span>`;
+        } else if (l.Status === "Not Picked / Busy") {
+          reminderTag = `<span class="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-800">🟠 Not Picked - Retry (#${l.Call_Count || 1})</span>`;
+        } else if (l.Status === "Interested / Follow-up") {
+          reminderTag = `<span class="text-[10px] font-bold px-2 py-0.5 rounded bg-purple-100 text-purple-800">🟡 Follow-up Reminder</span>`;
+        } else if (l.Status === "Deal Done") {
+          reminderTag = `<span class="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">🟢 Deal Done</span>`;
+        } else {
+          reminderTag = `<span class="text-[10px] font-bold px-2 py-0.5 rounded bg-rose-100 text-rose-800">🔴 Not Interested</span>`;
+        }
+
+        return `
+          <div class="card p-3.5 space-y-2.5">
+            <div class="flex justify-between items-start gap-2">
+              <div>
+                <div class="flex items-center gap-1.5 flex-wrap mb-1">
+                  ${reminderTag}
+                  <span class="text-[10px] font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-600">💰 ${l.Budget || 'N/A'}</span>
+                </div>
+                <h3 class="font-bold text-slate-900 text-base">${l.Business_Name}</h3>
+                <p class="text-xs text-slate-500">${l.Client_Name || 'Owner'} ${l.Area ? '• 📍 ' + l.Area : ''} • <strong class="text-slate-700">${l.Service}</strong></p>
+              </div>
+            </div>
+            <div class="text-[11px] text-slate-500 flex justify-between bg-slate-50 p-2 rounded-lg">
+              <span>📅 Next Call: <strong>${l.Next_Followup}</strong></span>
+              <span>Calls Made: <strong>${l.Call_Count || 0}</strong></span>
+            </div>
+            ${l.Remarks ? `<p class="text-xs text-slate-600 italic bg-yellow-50/60 px-2.5 py-1.5 rounded-lg border border-yellow-100">"${l.Remarks}"</p>` : ''}
+            <div class="grid grid-cols-3 gap-2 pt-1">
+              <a href="tel:${l.Phone}" class="py-2 bg-emerald-600 text-white rounded-lg text-xs font-bold text-center">
+                <i class="fa-solid fa-phone mr-1"></i> Call
+              </a>
+              <a href="https://wa.me/91${l.Phone}" target="_blank" class="py-2 bg-green-500 text-white rounded-lg text-xs font-bold text-center">
+                <i class="fa-brands fa-whatsapp mr-1"></i> WhatsApp
+              </a>
+              <button onclick="openCallModal('${l.Lead_ID}')" class="py-2 bg-slate-900 text-white rounded-lg text-xs font-bold">
+                Update Call
+              </button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    async function submitNewLead(forceAdd) {
+      const payload = {
+        date: document.getElementById("leadDate").value,
+        area: document.getElementById("leadArea").value.trim(),
+        businessName: document.getElementById("leadBiz").value.trim(),
+        clientName: document.getElementById("leadName").value.trim(),
+        phone: document.getElementById("leadPhone").value.trim(),
+        service: document.getElementById("leadService").value,
+        budget: document.getElementById("leadBudget").value,
+        source: document.getElementById("leadSource").value,
+        remarks: document.getElementById("leadRemarks").value.trim(),
+        forceAdd: forceAdd
+      };
+      if (!payload.businessName || payload.phone.length < 10) {
+        alert("Business Name aur 10-digit Mobile Number zaroori hai!");
+        return;
+      }
+      showLoader("Saving Lead...");
+      try {
+        const res = await callApi("addNewLead", payload);
+        hideLoader();
+        if (res.duplicate) {
+          if (confirm(res.message + " Kya phir bhi add karna hai?")) submitNewLead(true);
+          return;
+        }
+        alert(res.message);
+        document.getElementById("leadBiz").value = "";
+        document.getElementById("leadName").value = "";
+        document.getElementById("leadPhone").value = "";
+        document.getElementById("leadArea").value = "";
+        document.getElementById("leadRemarks").value = "";
+        switchKeshavTab("calls");
+        refreshData();
+      } catch (err) {
+        hideLoader();
+        alert("Error: " + err.message);
+      }
+    }
+
+    function openCallModal(leadId) {
+      const lead = APP_DATA.leads.find(l => l.Lead_ID === leadId);
+      if (!lead) return;
+      ACTIVE_LEAD = lead;
+      document.getElementById("cmBizName").innerText = lead.Business_Name;
+      document.getElementById("cmPhone").innerText = lead.Phone + " • " + lead.Service;
+      document.getElementById("cmNextDate").value = APP_DATA.today;
+      document.getElementById("cmNotes").value = "";
+      document.getElementById("callModal").classList.remove("hidden");
+    }
+
+    function toggleFollowupDate() {
+      const val = document.getElementById("cmOutcome").value;
+      document.getElementById("cmFollowupDiv").classList.toggle("hidden", val === "Deal Done" || val === "Not Interested");
+    }
+
+    async function submitCallLog() {
+      const outcome = document.getElementById("cmOutcome").value;
+      const notes = document.getElementById("cmNotes").value.trim();
+      if (!notes) {
+        alert("Call discussion note likhna zaroori hai!");
+        return;
+      }
+      const payload = {
+        leadId: ACTIVE_LEAD.Lead_ID,
+        businessName: ACTIVE_LEAD.Business_Name,
+        clientName: ACTIVE_LEAD.Client_Name,
+        phone: ACTIVE_LEAD.Phone,
+        service: ACTIVE_LEAD.Service,
+        outcome: outcome,
+        nextFollowup: document.getElementById("cmNextDate").value,
+        notes: notes
+      };
+      closeModal("callModal");
+      showLoader("Updating Call Queue...");
+      try {
+        const res = await callApi("logClientCall", payload);
+        hideLoader();
+        alert(res.message);
+        refreshData();
+      } catch (err) {
+        hideLoader();
+        alert("Error: " + err.message);
+      }
+    }
+
+    // ==========================================================
+    // ARJUN FUNCTIONS (CLIENTS, PAYMENTS, WORK & OFFICE EXPENSE)
+    // ==========================================================
+    function switchArjunTab(tab) {
+      document.getElementById("arjunClientsSection").classList.toggle("hidden", tab !== "clients");
+      document.getElementById("arjunExpensesSection").classList.toggle("hidden", tab !== "expenses");
+      document.getElementById("arTabClients").className = tab === "clients" ? "py-2.5 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-xs" : "py-2.5 rounded-lg text-xs font-bold text-slate-600";
+      document.getElementById("arTabExpenses").className = tab === "expenses" ? "py-2.5 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-xs" : "py-2.5 rounded-lg text-xs font-bold text-slate-600";
+    }
+
+    function renderArjunClients() {
+      const container = document.getElementById("arjunClientsList");
+      const filter = document.getElementById("arjunFilterStatus").value;
+      document.getElementById("arClientCount").innerText = APP_DATA.clients.length;
+
+      let list = APP_DATA.clients.filter(c => {
+        if (filter === "New Handover") return c.Work_Status === "New Handover";
+        if (filter === "On-Site Visit") return c.Work_Mode === "On-Site Visit";
+        if (filter === "PENDING_PAY") return Number(c.Pending_Amount) > 0;
+        return true;
+      });
+
+      if (list.length === 0) {
+        container.innerHTML = `<div class="card p-8 text-center text-slate-400 text-sm">Is filter mein koi client nahi hai.</div>`;
+        return;
+      }
+
+      container.innerHTML = list.map(c => {
+        const isNew = c.Work_Status === "New Handover";
+        const isVisit = c.Work_Mode === "On-Site Visit";
+        return `
+          <div class="card p-4 space-y-3 ${isNew ? 'border-l-4 border-l-blue-600' : ''}">
+            <div class="flex justify-between items-start">
+              <div>
+                <div class="flex items-center gap-1.5">
+                  <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-slate-100 text-slate-600">Deal: ${c.Deal_Date}</span>
+                  <span class="text-[10px] font-semibold text-slate-500">Est: ${c.Est_Budget || 'N/A'}</span>
+                </div>
+                <h3 class="font-bold text-slate-900 text-base mt-1">${c.Business_Name}</h3>
+                <p class="text-xs text-slate-500">${c.Client_Name || 'Client'} • ${c.Phone} • <strong>${c.Service}</strong></p>
+              </div>
+              <span class="text-[11px] font-bold px-2.5 py-1 rounded-full ${isNew ? 'bg-blue-100 text-blue-800' : 'bg-emerald-100 text-emerald-800'}">
+                ${c.Work_Status}
+              </span>
+            </div>
+
+            <div class="bg-slate-50 p-2.5 rounded-xl text-xs space-y-1 border border-slate-100">
+              <div class="flex justify-between">
+                <span>Mode: <strong>${c.Work_Mode}</strong></span>
+                ${isVisit && c.Visit_Date ? `<span>📅 Visit: <strong>${c.Visit_Date}</strong></span>` : ''}
+              </div>
+              ${isVisit && c.Location_Name ? `
+                <div class="flex justify-between items-center pt-1">
+                  <span class="text-slate-700"><i class="fa-solid fa-location-dot text-red-500 mr-1"></i> ${c.Location_Name}</span>
+                  ${c.Maps_URL ? `<a href="${c.Maps_URL}" target="_blank" class="text-blue-600 font-bold underline">Maps ↗</a>` : ''}
+                </div>
+              ` : ''}
+            </div>
+
+            <div class="grid grid-cols-3 gap-2 text-center bg-slate-900 text-white p-2.5 rounded-xl text-xs">
+              <div><p class="text-[10px] text-slate-400">Deal Value</p><p class="font-bold">₹${c.Deal_Amount}</p></div>
+              <div><p class="text-[10px] text-slate-400">Paid</p><p class="font-bold text-emerald-400">₹${c.Paid_Amount}</p></div>
+              <div><p class="text-[10px] text-slate-400">Pending</p><p class="font-bold text-amber-400">₹${c.Pending_Amount}</p></div>
+            </div>
+
+            ${Number(c.Ads_Client_Budget) > 0 ? `
+              <div class="flex justify-between text-xs bg-purple-50 text-purple-900 px-3 py-1.5 rounded-lg border border-purple-100">
+                <span>Meta Ads Budget: <strong>₹${c.Ads_Client_Budget}</strong></span>
+                <span>Spent: <strong>₹${c.Ads_Actual_Spend}</strong></span>
+              </div>
+            ` : ''}
+
+            <div class="grid grid-cols-4 gap-1.5 pt-1">
+              <button onclick="openArjunSetupModal('${c.Client_ID}')" class="py-2 bg-slate-800 text-white rounded-lg text-[11px] font-bold">
+                <i class="fa-solid fa-sliders"></i> Setup
+              </button>
+              <button onclick="openPaymentModal('${c.Client_ID}')" class="py-2 bg-emerald-600 text-white rounded-lg text-[11px] font-bold">
+                + Pay
+              </button>
+              <button onclick="openWorkLogModal('${c.Client_ID}')" class="py-2 bg-blue-600 text-white rounded-lg text-[11px] font-bold">
+                + Work
+              </button>
+              <button onclick="openClientHistoryModal('${c.Client_ID}')" class="py-2 bg-slate-100 text-slate-800 border border-slate-300 rounded-lg text-[11px] font-bold">
+                History
+              </button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function openArjunSetupModal(clientId) {
+      const c = APP_DATA.clients.find(x => x.Client_ID === clientId);
+      if (!c) return;
+      ACTIVE_CLIENT = c;
+      document.getElementById("amBizName").innerText = c.Business_Name;
+      document.getElementById("amService").innerText = `${c.Service} • ${c.Phone}`;
+      document.getElementById("amWorkMode").value = c.Work_Mode === "Pending Setup" ? "Online Work" : c.Work_Mode;
+      document.getElementById("amWorkStatus").value = c.Work_Status;
+      document.getElementById("amVisitDate").value = c.Visit_Date || "";
+      document.getElementById("amLocName").value = c.Location_Name || "";
+      document.getElementById("amMapsUrl").value = c.Maps_URL || "";
+      document.getElementById("amDealAmt").value = c.Deal_Amount || "";
+      document.getElementById("amAdsBudget").value = c.Ads_Client_Budget || "";
+      document.getElementById("amAdsSpend").value = c.Ads_Actual_Spend || "";
+      toggleVisitFields();
+      document.getElementById("arjunSetupModal").classList.remove("hidden");
+    }
+
+    function toggleVisitFields() {
+      const mode = document.getElementById("amWorkMode").value;
+      document.getElementById("amVisitSection").classList.toggle("hidden", mode !== "On-Site Visit");
+    }
+
+    async function submitArjunSetup() {
+      const payload = {
+        clientId: ACTIVE_CLIENT.Client_ID,
+        workMode: document.getElementById("amWorkMode").value,
+        workStatus: document.getElementById("amWorkStatus").value,
+        visitDate: document.getElementById("amVisitDate").value,
+        locationName: document.getElementById("amLocName").value.trim(),
+        mapsUrl: document.getElementById("amMapsUrl").value.trim(),
+        dealAmount: document.getElementById("amDealAmt").value,
+        adsBudget: document.getElementById("amAdsBudget").value,
+        adsSpend: document.getElementById("amAdsSpend").value
+      };
+      closeModal("arjunSetupModal");
+      showLoader("Saving Client Setup...");
+      try {
+        const res = await callApi("updateClientSetup", payload);
+        hideLoader();
+        alert(res.message);
+        refreshData();
+      } catch (err) {
+        hideLoader();
+        alert("Error: " + err.message);
+      }
+    }
+
+    function openPaymentModal(clientId) {
+      const c = APP_DATA.clients.find(x => x.Client_ID === clientId);
+      if (!c) return;
+      ACTIVE_CLIENT = c;
+      document.getElementById("pmBizName").innerText = `${c.Business_Name} (Pending: ₹${c.Pending_Amount})`;
+      document.getElementById("pmDate").value = APP_DATA.today;
+      document.getElementById("pmAmount").value = "";
+      document.getElementById("pmNote").value = "";
+      document.getElementById("paymentModal").classList.remove("hidden");
+    }
+
+    async function submitClientPayment() {
+      const amt = Number(document.getElementById("pmAmount").value);
+      if (!amt || amt <= 0) {
+        alert("Valid payment amount dalein!");
+        return;
+      }
+      const payload = {
+        clientId: ACTIVE_CLIENT.Client_ID,
+        businessName: ACTIVE_CLIENT.Business_Name,
+        payDate: document.getElementById("pmDate").value,
+        amount: amt,
+        mode: document.getElementById("pmMode").value,
+        note: document.getElementById("pmNote").value.trim()
+      };
+      closeModal("paymentModal");
+      showLoader("Adding Payment Installment...");
+      try {
+        const res = await callApi("addClientPayment", payload);
+        hideLoader();
+        alert(res.message);
+        refreshData();
+      } catch (err) {
+        hideLoader();
+        alert("Error: " + err.message);
+      }
+    }
+
+    function openWorkLogModal(clientId) {
+      const c = APP_DATA.clients.find(x => x.Client_ID === clientId);
+      if (!c) return;
+      ACTIVE_CLIENT = c;
+      document.getElementById("wmBizName").innerText = c.Business_Name;
+      document.getElementById("wmDate").value = APP_DATA.today;
+      document.getElementById("wmStatus").value = c.Work_Status === "New Handover" ? "Shoot / Design" : c.Work_Status;
+      document.getElementById("wmText").value = "";
+      document.getElementById("workLogModal").classList.remove("hidden");
+    }
+
+    async function submitClientWorkLog() {
+      const txt = document.getElementById("wmText").value.trim();
+      if (!txt) {
+        alert("Work update likhna zaroori hai!");
+        return;
+      }
+      const payload = {
+        clientId: ACTIVE_CLIENT.Client_ID,
+        businessName: ACTIVE_CLIENT.Business_Name,
+        workDate: document.getElementById("wmDate").value,
+        newStatus: document.getElementById("wmStatus").value,
+        updateText: txt
+      };
+      closeModal("workLogModal");
+      showLoader("Saving Work Log...");
+      try {
+        const res = await callApi("addClientWorkLog", payload);
+        hideLoader();
+        alert(res.message);
+        refreshData();
+      } catch (err) {
+        hideLoader();
+        alert("Error: " + err.message);
+      }
+    }
+
+    // OFFICE EXPENSES (ARJUN)
+    async function submitOfficeExpense() {
+      const amt = Number(document.getElementById("expAmount").value);
+      const desc = document.getElementById("expDesc").value.trim();
+      if (!amt || amt <= 0 || !desc) {
+        alert("Kharcha Amount aur Kis Liye Kharcha Hua dono likhein!");
+        return;
+      }
+      const payload = {
+        expDate: document.getElementById("expDate").value,
+        amount: amt,
+        category: document.getElementById("expCategory").value,
+        description: desc,
+        addedBy: CURRENT_ROLE
+      };
+      showLoader("Saving Office Expense...");
+      try {
+        const res = await callApi("addOfficeExpense", payload);
+        hideLoader();
+        alert(res.message);
+        document.getElementById("expAmount").value = "";
+        document.getElementById("expDesc").value = "";
+        refreshData();
+      } catch (err) {
+        hideLoader();
+        alert("Error: " + err.message);
+      }
+    }
+
+    function renderArjunExpenses() {
+      const monthPrefix = APP_DATA.today.slice(0, 7);
+      let monthTotal = 0;
+      APP_DATA.expenses.forEach(e => {
+        if (String(e.Exp_Date).startsWith(monthPrefix)) monthTotal += Number(e.Amount) || 0;
+      });
+      document.getElementById("arMonthExpTotal").innerText = monthTotal.toLocaleString('en-IN');
+
+      const box = document.getElementById("arjunExpensesList");
+      if (APP_DATA.expenses.length === 0) {
+        box.innerHTML = `<div class="card p-6 text-center text-xs text-slate-400">Abhi tak koi office expense add nahi hua hai.</div>`;
+        return;
+      }
+      box.innerHTML = APP_DATA.expenses.slice(0, 25).map(e => `
+        <div class="card p-3 flex justify-between items-center text-xs">
+          <div>
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-rose-50 text-rose-700">${e.Category}</span>
+            <p class="font-semibold text-slate-800 mt-1">${e.Description}</p>
+            <p class="text-[10px] text-slate-400">${e.Exp_Date}</p>
+          </div>
+          <span class="text-sm font-extrabold text-rose-700">-₹${Number(e.Amount).toLocaleString('en-IN')}</span>
+        </div>
+      `).join("");
+    }
+
+    // CLIENT FULL HISTORY DOSSIER
+    function openClientHistoryModal(clientId) {
+      const c = APP_DATA.clients.find(x => x.Client_ID === clientId);
+      if (!c) return;
+      document.getElementById("hmBizName").innerText = c.Business_Name;
+      document.getElementById("hmSummary").innerText = `Deal: ₹${c.Deal_Amount} | Paid: ₹${c.Paid_Amount} | Pending: ₹${c.Pending_Amount}`;
+
+      const pays = APP_DATA.payments.filter(p => p.Client_ID === clientId);
+      const works = APP_DATA.workLogs.filter(w => w.Client_ID === clientId);
+
+      document.getElementById("hmPaymentsList").innerHTML = pays.length === 0
+        ? `<p class="text-xs text-slate-400 italic">Abhi tak koi installment entry nahi hai.</p>`
+        : pays.map(p => `
+          <div class="bg-emerald-50 border border-emerald-100 p-2.5 rounded-xl flex justify-between items-center text-xs">
+            <div>
+              <p class="font-bold text-emerald-900">₹${Number(p.Amount).toLocaleString('en-IN')} <span class="font-normal text-emerald-700">(${p.Mode})</span></p>
+              <p class="text-[11px] text-slate-600">${p.Note || 'Installment received'}</p>
+            </div>
+            <span class="text-[11px] font-semibold text-slate-500">${p.Pay_Date}</span>
+          </div>
+        `).join("");
+
+      document.getElementById("hmWorkList").innerHTML = works.length === 0
+        ? `<p class="text-xs text-slate-400 italic">Arjun ne abhi tak koi daily work log add nahi kiya hai.</p>`
+        : works.map(w => `
+          <div class="bg-slate-50 border border-slate-200 p-2.5 rounded-xl text-xs">
+            <div class="flex justify-between text-[10px] text-slate-400 font-semibold mb-1">
+              <span>📅 ${w.Work_Date}</span>
+              <span>${w.Timestamp}</span>
+            </div>
+            <p class="text-slate-800 font-medium">${w.Update_Text}</p>
+          </div>
+        `).join("");
+
+      document.getElementById("historyModal").classList.remove("hidden");
+    }
+
+    // ==========================================================
+    // MANISH (ADMIN 360° DASHBOARD + CHARTS + AUDIT)
+    // ==========================================================
+    function setAdminPeriod(period) {
+      ADMIN_PERIOD = period;
+      document.querySelectorAll(".adm-period-btn").forEach(btn => {
+        btn.className = btn.dataset.p === period
+          ? "adm-period-btn py-1.5 rounded-lg text-[11px] font-semibold bg-blue-600 text-white"
+          : "adm-period-btn py-1.5 rounded-lg text-[11px] font-semibold bg-slate-100 text-slate-700";
+      });
+      document.getElementById("admCustomDates").classList.toggle("hidden", period !== "CUSTOM");
+      renderAdminDashboard();
+    }
+
+    function parseLocalDate(dateStr) {
+      const [y, m, d] = dateStr.split("-").map(Number);
+      return new Date(y, m - 1, d);
+    }
+
+    function formatLocalDate(dateObj) {
+      const y = dateObj.getFullYear();
+      const m = String(dateObj.getMonth() + 1).padStart(2, "0");
+      const d = String(dateObj.getDate()).padStart(2, "0");
+      return `${y}-${m}-${d}`;
+    }
+
+    function isDateInPeriod(dateStr) {
+      if (!dateStr) return false;
+      const today = parseLocalDate(APP_DATA.today);
+      const target = parseLocalDate(dateStr);
+
+      if (ADMIN_PERIOD === "ALL") return true;
+      if (ADMIN_PERIOD === "TODAY") return dateStr === APP_DATA.today;
+      if (ADMIN_PERIOD === "WEEK") {
+        const weekAgo = new Date(today);
+        weekAgo.setDate(today.getDate() - 7);
+        return target >= weekAgo && target <= today;
+      }
+      if (ADMIN_PERIOD === "MONTH") {
+        return String(dateStr).slice(0, 7) === APP_DATA.today.slice(0, 7);
+      }
+      if (ADMIN_PERIOD === "CUSTOM") {
+        const s = document.getElementById("admStartDate").value;
+        const e = document.getElementById("admEndDate").value;
+        if (s && dateStr < s) return false;
+        if (e && dateStr > e) return false;
+        return true;
+      }
+      return true;
+    }
+
+    function renderAdminDashboard() {
+      const labels = { TODAY: "Today", WEEK: "Last 7 Days (Weekly)", MONTH: "This Month", ALL: "All Time", CUSTOM: "Custom Range" };
+      document.getElementById("adminRangeLabel").innerText = labels[ADMIN_PERIOD];
+
+      const filteredLeads = APP_DATA.leads.filter(l => isDateInPeriod(l.Date));
+      const filteredCalls = APP_DATA.calls.filter(c => isDateInPeriod(c.Call_Date));
+      const queuePending = APP_DATA.leads.filter(l => l.Status !== "Deal Done" && l.Status !== "Not Interested" && l.Next_Followup <= APP_DATA.today).length;
+
+      const dealsCount = filteredCalls.filter(c => c.Outcome === "Deal Done").length;
+      const interestedCount = APP_DATA.leads.filter(l => l.Status === "Interested / Follow-up").length;
+      const notPickedCount = APP_DATA.leads.filter(l => l.Status === "Not Picked / Busy").length;
+      const notIntCount = filteredCalls.filter(c => c.Outcome === "Not Interested").length;
+      const convRate = filteredCalls.length > 0 ? Math.round((dealsCount / filteredCalls.length) * 100) : 0;
+
+      document.getElementById("kpiNewLeads").innerText = filteredLeads.length;
+      document.getElementById("kpiCalls").innerText = filteredCalls.length;
+      document.getElementById("kpiQueuePending").innerText = queuePending;
+      document.getElementById("kpiDeals").innerText = dealsCount;
+      document.getElementById("kpiInterested").innerText = interestedCount;
+      document.getElementById("kpiNotPicked").innerText = notPickedCount;
+      document.getElementById("kpiNotInt").innerText = notIntCount;
+      document.getElementById("kpiConv").innerText = convRate + "%";
+
+      const filteredClients = APP_DATA.clients.filter(c => isDateInPeriod(c.Deal_Date));
+      const filteredPayments = APP_DATA.payments.filter(p => isDateInPeriod(p.Pay_Date));
+      const filteredExpenses = APP_DATA.expenses.filter(e => isDateInPeriod(e.Exp_Date));
+
+      let totalBooked = 0, totalPendingAllActive = 0, adsBudget = 0, adsSpend = 0;
+      filteredClients.forEach(c => {
+        totalBooked += Number(c.Deal_Amount) || 0;
+        adsBudget += Number(c.Ads_Client_Budget) || 0;
+        adsSpend += Number(c.Ads_Actual_Spend) || 0;
+      });
+      APP_DATA.clients.forEach(c => {
+        totalPendingAllActive += Number(c.Pending_Amount) || 0;
+      });
+
+      let periodCollected = 0;
+      filteredPayments.forEach(p => { periodCollected += Number(p.Amount) || 0; });
+
+      let periodExpense = 0;
+      filteredExpenses.forEach(e => { periodExpense += Number(e.Amount) || 0; });
+
+      const adsProfit = adsBudget - adsSpend;
+      const netCash = periodCollected - periodExpense;
+
+      document.getElementById("kpiBooked").innerText = "₹" + totalBooked.toLocaleString('en-IN');
+      document.getElementById("kpiCollected").innerText = "₹" + periodCollected.toLocaleString('en-IN');
+      document.getElementById("kpiPending").innerText = "₹" + totalPendingAllActive.toLocaleString('en-IN');
+      document.getElementById("kpiActiveClients").innerText = APP_DATA.clients.length;
+      document.getElementById("kpiAdsProfit").innerText = "₹" + adsProfit.toLocaleString('en-IN');
+      document.getElementById("kpiOfficeExp").innerText = "₹" + periodExpense.toLocaleString('en-IN');
+      document.getElementById("kpiNetCash").innerText = "₹" + netCash.toLocaleString('en-IN');
+
+      renderDailyChart();
+
+      const clientsBox = document.getElementById("adminClientsSection");
+      clientsBox.innerHTML = APP_DATA.clients.length === 0
+        ? `<div class="card p-6 text-center text-xs text-slate-400">Abhi tak koi active client deal nahi hai.</div>`
+        : APP_DATA.clients.map(c => `
+          <div class="card p-3.5 text-xs space-y-2">
+            <div class="flex justify-between items-start">
+              <div>
+                <h4 class="font-bold text-sm text-slate-900">${c.Business_Name}</h4>
+                <p class="text-slate-500">${c.Service} • Deal: ${c.Deal_Date}</p>
+              </div>
+              <span class="px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 font-bold">${c.Work_Status}</span>
+            </div>
+            ${c.Work_Mode === "On-Site Visit" ? `
+              <div class="bg-amber-50 p-2 rounded-lg text-amber-900 flex justify-between">
+                <span>📍 Visit: <strong>${c.Location_Name || 'TBD'}</strong> (${c.Visit_Date || 'No Date'})</span>
+                ${c.Maps_URL ? `<a href="${c.Maps_URL}" target="_blank" class="underline font-bold">Map ↗</a>` : ''}
+              </div>
+            ` : ''}
+            <div class="grid grid-cols-4 gap-1 bg-slate-100 p-2 rounded-lg text-center">
+              <div><span class="text-[10px] text-slate-500 block">Deal</span><strong>₹${c.Deal_Amount}</strong></div>
+              <div><span class="text-[10px] text-slate-500 block">Paid</span><strong class="text-emerald-700">₹${c.Paid_Amount}</strong></div>
+              <div><span class="text-[10px] text-slate-500 block">Pending</span><strong class="text-red-600">₹${c.Pending_Amount}</strong></div>
+              <div><span class="text-[10px] text-slate-500 block">Ad Margin</span><strong class="text-purple-700">₹${(c.Ads_Client_Budget - c.Ads_Actual_Spend)}</strong></div>
+            </div>
+            <button onclick="openClientHistoryModal('${c.Client_ID}')" class="w-full py-2 bg-slate-900 text-white rounded-lg font-bold text-[11px]">
+              View Payment History & Work Timeline →
+            </button>
+          </div>
+        `).join("");
+
+      const filteredWorks = APP_DATA.workLogs.filter(w => isDateInPeriod(w.Work_Date));
+      document.getElementById("adminArjunWorkSection").innerHTML = filteredWorks.length === 0
+        ? `<div class="card p-6 text-center text-xs text-slate-400">Is period mein Arjun ka koi daily work log nahi hai.</div>`
+        : filteredWorks.map(w => `
+          <div class="card p-3 text-xs space-y-1 border-l-4 border-l-blue-600">
+            <div class="flex justify-between">
+              <span class="font-bold text-slate-900">${w.Business_Name}</span>
+              <span class="text-[10px] font-semibold text-slate-400">${w.Work_Date}</span>
+            </div>
+            <p class="text-slate-700">${w.Update_Text}</p>
+          </div>
+        `).join("");
+
+      document.getElementById("adminKeshavSection").innerHTML = filteredCalls.length === 0
+        ? `<div class="card p-6 text-center text-xs text-slate-400">Is period mein Keshav ka koi call log nahi hai.</div>`
+        : filteredCalls.map(log => `
+          <div class="card p-3 text-xs flex justify-between items-center">
+            <div>
+              <p class="font-bold text-slate-800">${log.Business_Name} <span class="font-normal text-slate-500">(${log.Phone})</span></p>
+              <p class="text-slate-600 mt-0.5">"${log.Notes}"</p>
+              <p class="text-[10px] text-slate-400 mt-0.5">${log.Timestamp}</p>
+            </div>
+            <span class="px-2 py-1 rounded-lg font-bold text-[10px] ${log.Outcome === 'Deal Done' ? 'bg-emerald-100 text-emerald-800' : (log.Outcome === 'Not Interested' ? 'bg-rose-100 text-rose-800' : 'bg-slate-100 text-slate-700')}">
+              ${log.Outcome}
+            </span>
+          </div>
+        `).join("");
+
+      document.getElementById("adminExpensesSection").innerHTML = filteredExpenses.length === 0
+        ? `<div class="card p-6 text-center text-xs text-slate-400">Is period mein koi office expense record nahi hai.</div>`
+        : filteredExpenses.map(e => `
+          <div class="card p-3 text-xs flex justify-between items-center">
+            <div>
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-rose-50 text-rose-700">${e.Category}</span>
+              <p class="font-semibold text-slate-800 mt-1">${e.Description}</p>
+              <p class="text-[10px] text-slate-400">${e.Exp_Date} • By ${e.Added_By}</p>
+            </div>
+            <span class="text-sm font-extrabold text-rose-700">₹${Number(e.Amount).toLocaleString('en-IN')}</span>
+          </div>
+        `).join("");
+    }
+
+    function renderDailyChart() {
+      const chartBox = document.getElementById("dailyTrendChart");
+      const baseDate = parseLocalDate(APP_DATA.today);
+      const days = [];
+
+      for (let i = 6; i >= 0; i--) {
+        const d = new Date(baseDate);
+        d.setDate(baseDate.getDate() - i);
+        const iso = formatLocalDate(d);
+        const label = iso.slice(8, 10) + "/" + iso.slice(5, 7);
+
+        const dayCalls = APP_DATA.calls.filter(c => c.Call_Date === iso).length;
+        const dayRev = APP_DATA.payments
+          .filter(p => p.Pay_Date === iso)
+          .reduce((sum, p) => sum + (Number(p.Amount) || 0), 0);
+
+        days.push({ iso, label, calls: dayCalls, rev: dayRev });
+      }
+
+      const maxCalls = Math.max(5, ...days.map(d => d.calls));
+      const maxRev = Math.max(1000, ...days.map(d => d.rev));
+
+      chartBox.innerHTML = days.map(d => {
+        const callH = Math.max(6, Math.round((d.calls / maxCalls) * 85));
+        const revH = Math.max(6, Math.round((d.rev / maxRev) * 85));
+        const revLabel = d.rev >= 1000 ? "₹" + (d.rev / 1000).toFixed(1).replace('.0', '') + "k" : (d.rev > 0 ? "₹" + d.rev : "");
+
+        return `
+          <div class="flex flex-col items-center justify-end h-full">
+            <div class="flex items-end gap-1 h-24 w-full justify-center">
+              <div class="flex flex-col items-center w-3">
+                <span class="text-[9px] font-bold text-blue-700 mb-0.5">${d.calls || ''}</span>
+                <div style="height:${callH}px" class="w-full bg-blue-600 rounded-t-sm"></div>
+              </div>
+              <div class="flex flex-col items-center w-3">
+                <span class="text-[8px] font-bold text-emerald-700 mb-0.5">${revLabel}</span>
+                <div style="height:${revH}px" class="w-full bg-emerald-500 rounded-t-sm"></div>
+              </div>
+            </div>
+            <span class="text-[10px] font-semibold text-slate-500 mt-1.5">${d.label}</span>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function switchAdminSubTab(tab) {
+      const map = {
+        clients: ["adminClientsSection", "aTabClients"],
+        arjunWork: ["adminArjunWorkSection", "aTabArjunWork"],
+        keshavAudit: ["adminKeshavSection", "aTabKeshav"],
+        expenses: ["adminExpensesSection", "aTabExpenses"]
+      };
+      for (let key in map) {
+        document.getElementById(map[key][0]).classList.toggle("hidden", key !== tab);
+        document.getElementById(map[key][1]).className = key === tab
+          ? "py-2 rounded-lg text-[11px] font-bold bg-white text-slate-900 shadow-xs"
+          : "py-2 rounded-lg text-[11px] font-bold text-slate-600";
+      }
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.add("hidden");
+    }
+  </script>
+</body>
+</html>
