@@ -1,0 +1,14 @@
+{
+  "name": "MetaWings CRM",
+  "short_name": "MetaWings",
+  "description": "MetaWings team ka sales, clients aur accounts workspace",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0f1222",
+  "theme_color": "#0f1222",
+  "icons": [
+    { "src": "assets/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
